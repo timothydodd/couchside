@@ -4,6 +4,22 @@ Each release lists **Breaking changes and upgrade notes** first (when there
 are any), then what's new and what's fixed. The GitHub release links here;
 its own notes list every merged change.
 
+## 0.20.8
+
+### Added
+
+- **Episode order.** A show whose episodes are numbered differently from
+  the order you want (broadcast order against production order, say) can
+  take your own: on the show's page, **⋯ → Episode order…**, paste a list
+  with one episode per line as `s01e02 Title`, and save. Each episode is
+  found in the list by its title ("Part One", "(1)" and "Part I" are the
+  same, and small spelling differences are allowed) and is then listed and
+  played under your number, on the web and the TV apps: the show page,
+  previous and next, autoplay and Continue Watching all follow it. The
+  files and the match aren't changed, the list is matched again after every
+  scan and re-match, and **Remove my order** undoes it. An episode your list
+  doesn't name keeps its own number; the dialog lists those.
+
 ## 0.20.7
 
 ### Changed
