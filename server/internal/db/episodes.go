@@ -20,6 +20,8 @@ func (d *DB) EnsureEpisode(ctx context.Context, seriesID int64, season, episode 
 	return id, err
 }
 
+// SeriesSeasons lists the seasons a series has by its episodes' own numbers
+// (what a provider is asked for), not an admin's episode order.
 func (d *DB) SeriesSeasons(ctx context.Context, seriesID int64) ([]int, error) {
 	rows, err := d.sql.QueryContext(ctx, `SELECT DISTINCT season FROM episodes WHERE series_id = ? ORDER BY season`, seriesID)
 	if err != nil {
@@ -131,7 +133,7 @@ type EpisodeRef struct {
 // the profile may see.
 func (d *DB) Episode(ctx context.Context, id int64) (EpisodeDetail, error) {
 	var e EpisodeDetail
-	err := d.sql.QueryRowContext(ctx, `SELECT e.id, e.season, e.episode, e.title, e.released, e.air_date, e.rating,
+	err := d.sql.QueryRowContext(ctx, `SELECT e.id, `+epNums("e")+`, e.title, e.released, e.air_date, e.rating,
 		f.id, f.problem, f.has_still, f.duration_sec, COALESCE(w.position_sec, 0), COALESCE(w.watched, 0),
 		e.series_id, e.plot, e.runtime_min, e.imdb_id, e.tmdb_id
 		FROM episodes e
@@ -143,22 +145,22 @@ func (d *DB) Episode(ctx context.Context, id int64) (EpisodeDetail, error) {
 }
 
 // EpisodeNeighbours returns the episodes before and after one in its series
-// (by season and number, among those with a file); nil when there's none.
+// (by season and number as shown, among those with a file); nil when there's none.
 func (d *DB) EpisodeNeighbours(ctx context.Context, e EpisodeDetail) (prev, next *EpisodeRef, err error) {
 	one := func(where, order string) (*EpisodeRef, error) {
 		var r EpisodeRef
-		err := d.sql.QueryRowContext(ctx, `SELECT e.id, e.season, e.episode, e.title FROM episodes e
-			WHERE e.series_id = ? AND EXISTS (SELECT 1 FROM files f WHERE f.episode_id = e.id) AND `+where+`
-			ORDER BY `+order+` LIMIT 1`, e.SeriesID, e.Season, e.Episode, e.Season).Scan(&r.ID, &r.Season, &r.Episode, &r.Title)
+		err := d.sql.QueryRowContext(ctx, `SELECT e.id, `+epNums("e")+`, e.title FROM episodes e
+			WHERE e.series_id = ? AND EXISTS (SELECT 1 FROM files f WHERE f.episode_id = e.id) AND (`+epNums("e")+`) `+where+` (?, ?)
+			ORDER BY `+order+` LIMIT 1`, e.SeriesID, e.Season, e.Episode).Scan(&r.ID, &r.Season, &r.Episode, &r.Title)
 		if err == sql.ErrNoRows {
 			return nil, nil
 		}
 		return &r, err
 	}
-	if prev, err = one(`(e.season = ?2 AND e.episode < ?3) OR e.season < ?4`, `e.season DESC, e.episode DESC`); err != nil {
+	if prev, err = one(`<`, `2 DESC, 3 DESC`); err != nil {
 		return nil, nil, err
 	}
-	next, err = one(`(e.season = ?2 AND e.episode > ?3) OR e.season > ?4`, `e.season, e.episode`)
+	next, err = one(`>`, `2, 3`)
 	return prev, next, err
 }
 
@@ -178,7 +180,7 @@ type PersonEpisode struct {
 // PersonEpisodes lists the episodes (with a file) a person is credited on,
 // newest series first, then in order.
 func (d *DB) PersonEpisodes(ctx context.Context, personID int64) ([]PersonEpisode, error) {
-	rows, err := d.sql.QueryContext(ctx, `SELECT e.id, e.season, e.episode, e.title, e.released, e.air_date, e.rating,
+	rows, err := d.sql.QueryContext(ctx, `SELECT e.id, `+epNums("e")+`, e.title, e.released, e.air_date, e.rating,
 		f.id, f.problem, f.has_still, f.duration_sec, COALESCE(w.position_sec, 0), COALESCE(w.watched, 0),
 		m.id, m.title,
 		(SELECT group_concat(CASE WHEN c.kind = 'cast' AND c.role = '' THEN 'Cast' ELSE c.role END, '|')
@@ -188,7 +190,7 @@ func (d *DB) PersonEpisodes(ctx context.Context, personID int64) ([]PersonEpisod
 		JOIN files f ON f.id = (SELECT f2.id FROM files f2 WHERE f2.episode_id = e.id ORDER BY f2.size DESC LIMIT 1)
 		`+watchJoin(ctx)+`
 		WHERE e.id IN (SELECT episode_id FROM episode_credits WHERE person_id = ?1)`+visible(ctx, "m")+`
-		ORDER BY COALESCE(m.year, 0) DESC, m.sort_title, e.season, e.episode`, personID)
+		ORDER BY COALESCE(m.year, 0) DESC, m.sort_title, `+epNums("e"), personID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,6 +210,7 @@ func (d *DB) PersonEpisodes(ctx context.Context, personID int64) ([]PersonEpisod
 }
 
 // EpisodeRow is one playable episode: the episode joined to its best file.
+// Season and Episode are the numbers shown (epNums).
 type EpisodeRow struct {
 	ID          int64    `json:"id"`
 	Season      int      `json:"season"`
@@ -225,12 +228,12 @@ type EpisodeRow struct {
 }
 
 func (d *DB) SeriesEpisodes(ctx context.Context, seriesID int64) ([]EpisodeRow, error) {
-	rows, err := d.sql.QueryContext(ctx, `SELECT e.id, e.season, e.episode, e.title, e.released, e.air_date, e.rating,
+	rows, err := d.sql.QueryContext(ctx, `SELECT e.id, `+epNums("e")+`, e.title, e.released, e.air_date, e.rating,
 		f.id, f.problem, f.has_still, f.duration_sec, COALESCE(w.position_sec, 0), COALESCE(w.watched, 0)
 		FROM episodes e
 		JOIN files f ON f.id = (SELECT f2.id FROM files f2 WHERE f2.episode_id = e.id ORDER BY f2.size DESC LIMIT 1)
 		`+watchJoin(ctx)+`
-		WHERE e.series_id = ? ORDER BY e.season, e.episode`, seriesID)
+		WHERE e.series_id = ? ORDER BY `+epNums("e"), seriesID)
 	if err != nil {
 		return nil, err
 	}

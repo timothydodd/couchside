@@ -127,6 +127,10 @@ func (w *Worker) match(ctx context.Context, itemID int64) error {
 				return err
 			}
 		}
+		// The provider's titles are what a hand-set episode order matches on.
+		if err := w.db.ReapplyEpisodeOrder(ctx, itemID); err != nil {
+			return err
+		}
 	}
 	return w.Enqueue(ctx, KindArtwork, itemID, "Artwork "+d.Title)
 }

@@ -381,6 +381,8 @@ func (s *Server) adminRoutes(r chi.Router) {
 	r.Post("/items/merge", s.mergeItems)
 	r.Put("/items/{id}/parent", s.setParent)
 	r.Put("/items/{id}/details", s.setItemDetails)
+	r.Get("/items/{id}/episode-order", s.getEpisodeOrder)
+	r.Put("/items/{id}/episode-order", s.setEpisodeOrder)
 	r.Post("/items/{id}/optimize", s.optimizeItem)
 	r.Post("/items/{id}/commercials", s.findItemCommercials)
 	r.Post("/files/{id}/commercials/dismissed", s.dismissCommercial)

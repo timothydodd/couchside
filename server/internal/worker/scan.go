@@ -276,6 +276,10 @@ func (w *Worker) scanLibrary(ctx context.Context, libID int64) (string, error) {
 	if err := w.catchUp(ctx, lib); err != nil {
 		return summary, err
 	}
+	// New or renamed episodes take their place in a show's hand-set order.
+	if err := w.db.ReapplyEpisodeOrders(ctx, lib.ID); err != nil {
+		return summary, err
+	}
 	return summary, w.db.MarkLibraryScanned(ctx, lib.ID, time.Now().Unix())
 }
 

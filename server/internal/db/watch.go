@@ -84,7 +84,7 @@ type PartRef struct {
 	DurationSec *float64 `json:"durationSec"`
 }
 
-const playCols = `f.id, m.id, m.kind, m.title, e.season, e.episode, COALESCE(e.title, ''),
+var playCols = `f.id, m.id, m.kind, m.title, ` + epNums("e") + `, COALESCE(e.title, ''),
 	COALESCE(w.position_sec, 0), f.duration_sec, COALESCE(w.watched, 0), f.has_still, m.has_backdrop, m.updated_at,
 	f.container, f.video_codec, f.audio_codec, f.width, f.height, EXISTS (SELECT 1 FROM optimized o WHERE o.file_id = f.id),
 	f.problem, COALESCE(e.air_date, ''), f.role, f.part_no, f.extra_title`
@@ -141,9 +141,9 @@ func (d *DB) PlayInfo(ctx context.Context, fileID int64) (PlayInfo, error) {
 	var next int64
 	err = d.sql.QueryRowContext(ctx, `SELECT f2.id FROM files f
 		JOIN episodes e ON e.id = f.episode_id
-		JOIN episodes e2 ON e2.series_id = e.series_id AND (e2.season, e2.episode) > (e.season, e.episode)
+		JOIN episodes e2 ON e2.series_id = e.series_id AND (`+epNums("e2")+`) > (`+epNums("e")+`)
 		JOIN files f2 ON f2.episode_id = e2.id
-		WHERE f.id = ? ORDER BY e2.season, e2.episode, f2.size DESC LIMIT 1`, fileID).Scan(&next)
+		WHERE f.id = ? ORDER BY `+epNums("e2")+`, f2.size DESC LIMIT 1`, fileID).Scan(&next)
 	if err == nil {
 		p.NextFileID = &next
 	} else if err != sql.ErrNoRows {
@@ -230,9 +230,9 @@ func (d *DB) ContinueWatching(ctx context.Context, limit int) ([]PlayInfo, error
 	}
 	var lasts []last
 	seen := map[int64]bool{}
-	rows, err = d.sql.QueryContext(ctx, `SELECT e.series_id, e.season, e.episode, w.updated_at
+	rows, err = d.sql.QueryContext(ctx, `SELECT e.series_id, `+epNums("e")+`, w.updated_at
 		FROM watch_state w JOIN files f ON f.id = w.file_id JOIN episodes e ON e.id = f.episode_id
-		WHERE w.profile_id = ? AND w.watched = 1 ORDER BY w.updated_at DESC, e.season DESC, e.episode DESC LIMIT 2000`, ProfileID(ctx))
+		WHERE w.profile_id = ? AND w.watched = 1 ORDER BY w.updated_at DESC, 2 DESC, 3 DESC LIMIT 2000`, ProfileID(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -256,8 +256,8 @@ func (d *DB) ContinueWatching(ctx context.Context, limit int) ([]PlayInfo, error
 			continue // already in the row with the episode being watched
 		}
 		p, err := scanPlay(d.sql.QueryRowContext(ctx, `SELECT `+playCols+playFrom(ctx)+`
-			WHERE m.id = ? AND (e.season, e.episode) > (?, ?) AND f.problem = '' AND f.role <> 'extra' AND COALESCE(w.watched, 0) = 0
-			ORDER BY e.season, e.episode, f.size DESC LIMIT 1`, l.series, l.season, l.episode))
+			WHERE m.id = ? AND (`+epNums("e")+`) > (?, ?) AND f.problem = '' AND f.role <> 'extra' AND COALESCE(w.watched, 0) = 0
+			ORDER BY `+epNums("e")+`, f.size DESC LIMIT 1`, l.series, l.season, l.episode))
 		if err == sql.ErrNoRows {
 			continue // caught up
 		}

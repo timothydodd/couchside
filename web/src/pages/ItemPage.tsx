@@ -199,7 +199,7 @@ export default function ItemPage({ id, season, edit }: { id: number; season?: nu
                 <Pencil size={15} /> Edit
               </button>
             )}
-            {admin && <TitleActions item={item} onChange={reload} />}
+            {admin && <TitleActions item={item} seasons={seasons} onChange={reload} />}
           </div>
 
           {item.plot ? (

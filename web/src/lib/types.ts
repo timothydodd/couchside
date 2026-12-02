@@ -166,6 +166,20 @@ export interface EpisodeRef {
   title: string;
 }
 
+/** A show's hand-set episode order (`GET`/`PUT /api/items/{id}/episode-order`) and how it fits the episodes here. */
+export interface EpisodeOrder {
+  /** The list as typed; "" when the show has none. */
+  text: string;
+  episodes: number;
+  matched: number;
+  /** Episodes no line names, with their own numbers (which they keep). */
+  unmatched: EpisodeRef[];
+  /** Lines whose episode isn't in the library. */
+  missing: string[];
+  /** Lines that couldn't be read. */
+  bad: string[];
+}
+
 export interface PlayInfo {
   fileId: number;
   itemId: number;

@@ -474,7 +474,7 @@ func tidyItems(ctx context.Context, tx *sql.Tx) ([]int64, error) {
 // part or largest copy of a movie (never an extra), the first episode of a series.
 func (d *DB) BackdropSource(ctx context.Context, itemID int64) (*File, error) {
 	files, err := d.queryFiles(ctx, `LEFT JOIN episodes e ON e.id = f.episode_id WHERE f.media_item_id = ? AND f.problem = '' AND f.role <> 'extra'
-		ORDER BY COALESCE(e.season, 0), COALESCE(e.episode, 0), f.part_no, f.size DESC LIMIT 1`, itemID)
+		ORDER BY COALESCE(e.custom_season, e.season, 0), COALESCE(e.custom_episode, e.episode, 0), f.part_no, f.size DESC LIMIT 1`, itemID)
 	if err != nil || len(files) == 0 {
 		return nil, err
 	}

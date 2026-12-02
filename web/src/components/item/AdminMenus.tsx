@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Copy, Cpu, Eye, EyeOff, FastForward, FolderInput, FolderOpen, FolderOutput, MoreHorizontal, Pencil, RefreshCw, RotateCcw, Scissors, Trash2 } from "lucide-react";
+import { Copy, Cpu, Eye, EyeOff, FastForward, FolderInput, FolderOpen, FolderOutput, ListOrdered, MoreHorizontal, Pencil, RefreshCw, RotateCcw, Scissors, Trash2 } from "lucide-react";
 import { MenuButton, type MenuItem } from "../ui";
+import EpisodeOrder from "./EpisodeOrder";
 import FileUnder from "./FileUnder";
 import { api } from "../../lib/api";
 import { attempt, notify } from "../../lib/notices";
-import type { DeleteResult, EpisodeRow, Item, MediaFile } from "../../lib/types";
+import type { DeleteResult, EpisodeRow, Item, ItemDetail, MediaFile } from "../../lib/types";
 import { useRouter } from "../../stores/router";
 import { useStatus } from "../../stores/status";
 import { confirmDialog, promptDialog } from "../../lib/ask";
@@ -165,13 +166,14 @@ export function ExtraActions({ item, f, onChange }: { item: Item; f: MediaFile; 
 }
 
 /** The "⋯" beside Mark watched, for admins: jobs, the library's settings and delete for the whole movie or show (Edit is its own button). */
-export function TitleActions({ item, onChange }: { item: Item; onChange: () => void }) {
+export function TitleActions({ item, seasons, onChange }: { item: Item; seasons?: ItemDetail["seasons"]; onChange: () => void }) {
   const comskip = useStatus((s) => s.status?.comskip);
   const go = useRouter((s) => s.go);
   const series = item.kind === "series";
   const what = series ? "episode" : "file";
   const count = (n: number) => `${n} ${what}${n === 1 ? "" : "s"}`;
   const [filing, setFiling] = useState(false);
+  const [ordering, setOrdering] = useState(false);
 
   const items: MenuItem[] = [
     {
@@ -206,6 +208,14 @@ export function TitleActions({ item, onChange }: { item: Item; onChange: () => v
         await api(`/api/items/${item.id}/intros`, { method: "POST" });
         queued("Looking for intros");
       }),
+    });
+  if (series)
+    items.push({
+      id: "episode-order",
+      label: "Episode order…",
+      detail: "List and play the episodes in your own order, from a list of numbers and titles.",
+      icon: <ListOrdered size={15} />,
+      onSelect: () => setOrdering(true),
     });
   if (comskip) {
     const find = (redo: boolean) =>
@@ -287,6 +297,7 @@ export function TitleActions({ item, onChange }: { item: Item; onChange: () => v
           }}
         />
       )}
+      {ordering && <EpisodeOrder item={item} seasons={seasons ?? []} onClose={() => setOrdering(false)} onSaved={onChange} />}
     </>
   );
 }
