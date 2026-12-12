@@ -77,9 +77,14 @@ type Request struct {
 	// cut at its keyframes, so when they're too far apart for that, the
 	// video is converted instead (LargestSegment).
 	MaxSegmentBytes int64
-	AudioIndex      int   // which audio track (0:a:N)
-	BurnSubtitle    int   // image subtitle track to burn into the video, -1 for none
-	Owner           int64 // the profile that asked; only it (or an admin) uses the session
+	// EvenSegments converts the video rather than copy one whose keyframes
+	// are further apart than a segment: each then holds more than the
+	// playlist says, so segment N drifts ever further from N*SegDur, and a
+	// player that goes by the playlist (LG's own) hunts and stops.
+	EvenSegments bool
+	AudioIndex   int   // which audio track (0:a:N)
+	BurnSubtitle int   // image subtitle track to burn into the video, -1 for none
+	Owner        int64 // the profile that asked; only it (or an admin) uses the session
 }
 
 // Session is one live stream of one file at one quality.
@@ -240,6 +245,15 @@ func (m *Manager) Create(ctx context.Context, r Request) (*Session, error) {
 		} else if n > r.MaxSegmentBytes {
 			slog.Info("segments too big for the player; converting the picture", "file", r.FileID,
 				"segmentMB", n>>20, "limitMB", r.MaxSegmentBytes>>20)
+			copyVideo = false
+		}
+	}
+	if copyVideo && r.EvenSegments {
+		from := min(r.Duration/4, 600)
+		if gap, err := probe.KeyframeGap(ctx, m.ffprobe, r.Path, from, 60); err != nil {
+			slog.Warn("couldn't measure keyframes; copying the picture anyway", "file", r.FileID, "err", err)
+		} else if gap > SegDur+0.5 {
+			slog.Info("keyframes too far apart for the player; converting the picture", "file", r.FileID, "gapSec", math.Round(gap*10)/10)
 			copyVideo = false
 		}
 	}

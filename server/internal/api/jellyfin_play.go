@@ -498,6 +498,8 @@ func (s *Server) jfPlaybackInfo(w http.ResponseWriter, r *http.Request) {
 		AudioStreamIndex, SubtitleStreamIndex *looseInt
 		MaxStreamingBitrate                   looseInt
 		EnableDirectPlay, EnableDirectStream  *bool
+		AllowVideoStreamCopy                  *bool
+		AllowAudioStreamCopy                  *bool
 	}
 	if r.Method == http.MethodPost && r.ContentLength != 0 {
 		if err := decode(r, &in); err != nil {
@@ -520,6 +522,12 @@ func (s *Server) jfPlaybackInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	if b := q.bool("enabledirectplay"); b != nil {
 		in.EnableDirectPlay = b
+	}
+	if b := q.bool("allowvideostreamcopy"); b != nil {
+		in.AllowVideoStreamCopy = b
+	}
+	if b := q.bool("allowaudiostreamcopy"); b != nil {
+		in.AllowAudioStreamCopy = b
 	}
 	prof := in.DeviceProfile
 	if prof == nil {
@@ -587,8 +595,21 @@ func (s *Server) jfPlaybackInfo(w http.ResponseWriter, r *http.Request) {
 	token := url.QueryEscape(jfClientOf(r).Token)
 	takes := prof.hls()
 	p := &jellyPlay{owner: currentUser(ctx).ID, req: s.hlsRequest(src, video, audio, burn, limit, takes, prof)}
-	if jfClientFrom(ctx).roku() {
+	client := jfClientFrom(ctx)
+	if client.roku() {
 		p.req.MaxSegmentBytes = 20_000_000 // its player buffers a whole segment; as Couchside's own app asks
+	} else {
+		p.req.EvenSegments = true
+	}
+	// After a stream fails, the web client (so the LG app) asks again with
+	// these off: the same copy would only fail again. Sound is then converted
+	// too, so a run starting mid-film has both on the segment grid.
+	noCopy := func(b *bool) bool { return b != nil && !*b }
+	if noCopy(in.AllowVideoStreamCopy) {
+		p.req.AllowCopyVideo, p.req.AllowCopyAudio = false, false
+	}
+	if noCopy(in.AllowAudioStreamCopy) {
+		p.req.AllowCopyAudio = false
 	}
 	if err := s.checkMedia(ctx, src.file); err != nil {
 		writeErr(w, err)
@@ -605,6 +626,8 @@ func (s *Server) jfPlaybackInfo(w http.ResponseWriter, r *http.Request) {
 		p.mode = "Direct play"
 	}
 	s.addPlay(p)
+	slog.Info("jellyfin app playback", "client", client.Client, "file", src.file.ID, "direct", direct, "why", strings.Join(why, ","),
+		"directRefused", noCopy(in.EnableDirectPlay), "copyRefused", noCopy(in.AllowVideoStreamCopy))
 
 	for i, t := range src.tracks {
 		if t.Type != "subtitle" {

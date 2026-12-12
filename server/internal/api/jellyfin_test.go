@@ -14,6 +14,7 @@ import (
 	"github.com/timothydodd/couchside/internal/config"
 	"github.com/timothydodd/couchside/internal/db"
 	"github.com/timothydodd/couchside/internal/probe"
+	"github.com/timothydodd/couchside/internal/transcode"
 )
 
 // jellyServer is a passwordless server with the Jellyfin mode on, one film
@@ -200,6 +201,34 @@ func TestJellyfinBrowseAndPlay(t *testing.T) {
 	if pi.MediaSources[0]["SupportsDirectPlay"] != false || !strings.Contains(u, "VideoCodecNotSupported,AudioCodecNotSupported") {
 		t.Fatalf("HEVC film: %v", pi.MediaSources[0])
 	}
+
+	// After a failed stream the web client asks for one with nothing copied.
+	plan := func(extra jm) transcode.Request {
+		t.Helper()
+		body := profile("h264")
+		for k, v := range extra {
+			body[k] = v
+		}
+		if code := c.do("POST", "/Items/"+ep1+"/PlaybackInfo", body, &pi); code != 200 {
+			t.Fatalf("playback info = %d", code)
+		}
+		s.jelly.mu.Lock()
+		defer s.jelly.mu.Unlock()
+		return s.jelly.plays[pi.PlaySessionId].req
+	}
+	if r := plan(jm{"EnableDirectPlay": false}); !r.AllowCopyVideo || !r.AllowCopyAudio || r.EvenSegments || r.MaxSegmentBytes == 0 {
+		t.Errorf("a copy wasn't offered: %+v", r)
+	}
+	if r := plan(jm{"EnableDirectPlay": false, "EnableDirectStream": false, "AllowVideoStreamCopy": false, "AllowAudioStreamCopy": nil}); r.AllowCopyVideo || r.AllowCopyAudio {
+		t.Errorf("a retry was given the same copy: %+v", r)
+	}
+	roku := c.header["Authorization"]
+	c.header["Authorization"] = strings.Replace(roku, "Jellyfin Roku", "Jellyfin Web", 1)
+	if r := plan(jm{"EnableDirectPlay": false}); !r.AllowCopyVideo || !r.EvenSegments || r.MaxSegmentBytes != 0 {
+		t.Errorf("the web client's copy isn't checked for even segments: %+v", r)
+	}
+	c.header["Authorization"] = roku
+	c.do("POST", "/Items/"+id+"/PlaybackInfo", profile("h264"), &pi)
 
 	// Starting doesn't touch the place; stopping saves it, and Resume has it.
 	c.do("POST", "/Sessions/Playing", jm{"ItemId": id, "PositionTicks": 0}, nil)

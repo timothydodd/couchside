@@ -38,3 +38,14 @@ func TestLargestSegment(t *testing.T) {
 		t.Errorf("junk = %d", got)
 	}
 }
+
+func TestKeyframeGap(t *testing.T) {
+	for _, c := range []struct{ gop, lo, hi float64 }{{2, 2, 2.01}, {4, 4, 4.01}, {10, 10, 10.01}, {60, 29.9, 30}} {
+		if got := keyframeGap(packets(30, c.gop, 1000)); got < c.lo || got > c.hi {
+			t.Errorf("keyframes every %gs = %g", c.gop, got)
+		}
+	}
+	if got := keyframeGap([]byte("N/A,12,K_\nbad\n")); got != 0 {
+		t.Errorf("junk = %g", got)
+	}
+}

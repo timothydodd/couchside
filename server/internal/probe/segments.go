@@ -65,3 +65,43 @@ func largestSegment(csv []byte, segDur float64) int64 {
 	}
 	return biggest
 }
+
+// KeyframeGap is the longest time in seconds between keyframes of the video,
+// in length seconds of the file from from. With fewer than two there, it's at
+// least the length.
+func KeyframeGap(ctx context.Context, bin, path string, from, length float64) (float64, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "-v", "error", "-select_streams", "v:0", "-read_intervals", fmt.Sprintf("%.3f%%+%.3f", from, length),
+		"-show_entries", "packet=pts_time,size,flags", "-of", "csv=p=0", path).Output()
+	if err != nil {
+		return 0, fmt.Errorf("ffprobe packets: %w", err)
+	}
+	return keyframeGap(out), nil
+}
+
+// keyframeGap reads ffprobe's "pts_time,size,flags" lines. The stretch after
+// the last keyframe counts too, so one long gap that the window cuts short
+// isn't missed.
+func keyframeGap(csv []byte) float64 {
+	gap, key, last := 0.0, -1.0, -1.0
+	sc := bufio.NewScanner(bytes.NewReader(csv))
+	for sc.Scan() {
+		f := strings.Split(strings.TrimSpace(sc.Text()), ",")
+		if len(f) < 3 {
+			continue
+		}
+		pts, err := strconv.ParseFloat(f[0], 64)
+		if err != nil {
+			continue
+		}
+		if key < 0 {
+			key = pts
+		}
+		last = max(last, pts)
+		if strings.Contains(f[2], "K") {
+			gap, key = max(gap, pts-key), pts
+		}
+	}
+	return max(gap, last-key)
+}
