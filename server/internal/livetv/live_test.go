@@ -41,7 +41,7 @@ func TestLiveStreamsWithFFmpeg(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "broadcast.ts")
 	gen := exec.Command(ff, "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30000/1001", "-f", "lavfi",
-		"-i", "sine=frequency=440", "-t", "6", "-c:v", "mpeg2video", "-flags", "+ilme+ildct", "-top", "1", "-g", "15",
+		"-i", "sine=frequency=440", "-t", "6", "-c:v", "mpeg2video", "-vf", "setfield=tff", "-flags", "+ilme+ildct", "-g", "15",
 		"-b:v", "6M", "-c:a", "ac3", "-ac", "2", "-f", "mpegts", src)
 	if out, err := gen.CombinedOutput(); err != nil {
 		t.Fatalf("making a test broadcast: %v %s", err, out)
@@ -55,6 +55,7 @@ func TestLiveStreamsWithFFmpeg(t *testing.T) {
 		// MPEG-TS lists each stream twice (once under its program): keep the first of each.
 		var seen []string
 		for _, f := range strings.Fields(string(out)) {
+			f = strings.TrimSuffix(f, ",") // ffprobe 9 ends some lines with one
 			if len(seen) == 0 || !strings.Contains(" "+strings.Join(seen, " ")+" ", " "+f+" ") {
 				seen = append(seen, f)
 			}

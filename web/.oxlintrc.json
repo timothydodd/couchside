@@ -8,9 +8,10 @@
     "react-hooks/exhaustive-deps": "warn",
     "react/react-in-jsx-scope": "off",
     // The React Compiler's rules: they flag patterns that are fine without the
-    // compiler (refs read during render, setState in an effect), and
-    // Couchside doesn't use it.
+    // compiler (refs read during render or updated after the effect that uses
+    // them, setState in an effect), and Couchside doesn't use it.
     "react/refs": "off",
+    "react/immutability": "off",
     "react/set-state-in-effect": "off",
     "react/purity": "off",
     "react/incompatible-library": "off"
