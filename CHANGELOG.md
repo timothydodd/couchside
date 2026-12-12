@@ -4,7 +4,7 @@ Each release lists **Breaking changes and upgrade notes** first (when there
 are any), then what's new and what's fixed. The GitHub release links here;
 its own notes list every merged change.
 
-## 0.21.0-rc1
+## 0.21.0-rc2
 
 ### Added
 
@@ -15,6 +15,12 @@ its own notes list every merged change.
   Off by default. The LG app also needs a copy of Jellyfin's web client; the
   Helm chart fetches it (`jellyfin.enabled`). See
   [docs/jellyfin.md](docs/jellyfin.md).
+
+### Changed
+
+- Built with Go 1.27.5, which fixes six vulnerabilities in Go's standard
+  library (net/http, mime/multipart and encoding/json). 0.21.0-rc1 failed its
+  vulnerability check on 1.27.4 and was never published.
 
 ## 0.20.8
 
