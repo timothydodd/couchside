@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -382,8 +383,15 @@ func (s *Server) jellyfinWeb(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fsys := os.DirFS(s.cfg.JellyfinWeb)
-	if st, err := os.Stat(filepath.Join(s.cfg.JellyfinWeb, filepath.FromSlash(name))); err != nil || st.IsDir() {
+	// A root refuses any path, or link, that leads out of the folder.
+	root, err := os.OpenRoot(s.cfg.JellyfinWeb)
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	defer root.Close()
+	fsys := root.FS()
+	if st, err := fs.Stat(fsys, name); err != nil || st.IsDir() {
 		http.NotFound(w, r)
 		return
 	}
@@ -391,7 +399,7 @@ func (s *Server) jellyfinWeb(w http.ResponseWriter, r *http.Request) {
 	if name == "index.html" {
 		// ServeFileFS redirects …/index.html to the folder, which loses nothing
 		// in a browser but confuses the app's frame.
-		b, err := os.ReadFile(filepath.Join(s.cfg.JellyfinWeb, name))
+		b, err := fs.ReadFile(fsys, name)
 		if err != nil {
 			writeErr(w, err)
 			return

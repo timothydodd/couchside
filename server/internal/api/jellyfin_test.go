@@ -331,7 +331,7 @@ func TestJellyfinQuickConnect(t *testing.T) {
 
 // Couchside's own pages keep working at addresses Jellyfin also uses.
 func TestJellyfinWebAndPages(t *testing.T) {
-	_, ts := jellyServer(t, true)
+	s, ts := jellyServer(t, true)
 	get := func(path string, h map[string]string) (*http.Response, string) {
 		req, _ := http.NewRequest("GET", ts.URL+path, nil)
 		for k, v := range h {
@@ -348,6 +348,12 @@ func TestJellyfinWebAndPages(t *testing.T) {
 	}
 	if res, body := get("/web/index.html", nil); !strings.Contains(body, "jellyfin web") || res.Header.Get("X-Frame-Options") != "" {
 		t.Errorf("web client: %q, X-Frame-Options %q (the LG app shows it in a frame)", body, res.Header.Get("X-Frame-Options"))
+	}
+	// Nor does a link in the folder lead out of it.
+	if err := os.Symlink(filepath.Join(s.cfg.DataDir, "t.db"), filepath.Join(s.cfg.JellyfinWeb, "out.js")); err == nil {
+		if res, _ := get("/web/out.js", nil); res.StatusCode != 404 {
+			t.Errorf("a link out of the web client's folder = %d", res.StatusCode)
+		}
 	}
 	if res, _ := get("/web/../t.db", nil); res.StatusCode == 200 && res.ContentLength > 100 {
 		t.Error("the web client's folder can be left")
