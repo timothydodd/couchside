@@ -328,6 +328,47 @@ func TestJellyfinWebAndPages(t *testing.T) {
 	}
 }
 
+// Over plain HTTP on a LAN, browsers send no Sec-Fetch headers, so a page
+// load and the web client's requests differ only in their Accept header.
+func TestJellyfinTellsPagesFromRequests(t *testing.T) {
+	const (
+		page   = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+		client = "application/json,application/json; profile=CamelCase,application/json; profile=PascalCase,text/html"
+	)
+	for _, c := range []struct {
+		method, dest, accept, authorization string
+		want                                bool
+	}{
+		{"GET", "", page, "", true},
+		{"GET", "document", page, "", true},
+		{"GET", "", client, "", false},
+		{"GET", "", client, jfHeader + `"`, false},
+		{"GET", "", page, jfHeader + `"`, false},
+		{"GET", "empty", client, "", false},
+		{"GET", "", "*/*", "", false},
+		{"GET", "", "", "", false},
+		{"POST", "", page, "", false},
+	} {
+		r := httptest.NewRequest(c.method, "/livetv/channels", nil)
+		for k, v := range map[string]string{"Sec-Fetch-Dest": c.dest, "Accept": c.accept, "Authorization": c.authorization} {
+			if v != "" {
+				r.Header.Set(k, v)
+			}
+		}
+		if got := opensPage(r); got != c.want {
+			t.Errorf("%+v: opensPage = %v", c, got)
+		}
+	}
+
+	s, ts := jellyServer(t, true)
+	c, _ := jfSignIn(t, ts.URL, adminName(t, s))
+	c.header["Accept"] = client
+	var views jfResult
+	if c.do("GET", "/UserViews", nil, &views); len(views.Items) == 0 {
+		t.Error("the web client's request got a page instead of its data")
+	}
+}
+
 func TestJellyfinIDs(t *testing.T) {
 	for _, id := range []string{jfID(jfMovieSeries, 7), jfID(jfEpisode, 1<<40), jfSeasonID(9, 2024), jfChannelID("5.1"), jfChannelID("900")} {
 		ref, ok := jfParse(id)

@@ -86,7 +86,13 @@ func (s *Server) jellyfin(next http.Handler) http.Handler {
 		if root != "web" { // its files keep their letter case
 			r2.URL.Path, r2.URL.RawPath = p, ""
 		}
-		mux.ServeHTTP(w, r2)
+		start := time.Now()
+		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+		mux.ServeHTTP(ww, r2)
+		// Missing pictures are normal, and the web client keeps trying /socket.
+		if ww.Status() >= 400 && root != "web" && root != "socket" && !strings.Contains(p, "/images/") {
+			slog.Warn("jellyfin app request failed", "method", r.Method, "path", p, "status", ww.Status(), "took", time.Since(start))
+		}
 	})
 }
 
@@ -99,7 +105,11 @@ func opensPage(r *http.Request) bool {
 	if d := r.Header.Get("Sec-Fetch-Dest"); d != "" {
 		return d == "document" || d == "iframe"
 	}
-	return strings.Contains(r.Header.Get("Accept"), "text/html")
+	// Browsers leave that header out over plain HTTP to a LAN address, which is
+	// how most TVs connect, and older ones never send it. Opening a page asks
+	// for text/html first; Jellyfin's web client has it last, after JSON, in
+	// every request it makes.
+	return r.Header.Get("Authorization") == "" && strings.HasPrefix(strings.TrimSpace(r.Header.Get("Accept")), "text/html")
 }
 
 // jellyfinPath puts a path in the one form the routes are written in: lower
