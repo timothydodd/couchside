@@ -4,7 +4,7 @@ Each release lists **Breaking changes and upgrade notes** first (when there
 are any), then what's new and what's fixed. The GitHub release links here;
 its own notes list every merged change.
 
-## Unreleased
+## 0.21.0
 
 ### Added
 
@@ -23,8 +23,8 @@ its own notes list every merged change.
 ### Changed
 
 - Built with Go 1.27.5, which fixes six vulnerabilities in Go's standard
-  library (net/http, mime/multipart and encoding/json). 0.21.0-rc1 failed its
-  vulnerability check on 1.27.4 and was never published.
+  library (net/http, mime/multipart and encoding/json).
+- Updated the Go and web packages Couchside is built from.
 
 ## 0.20.8
 
