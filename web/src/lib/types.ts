@@ -111,6 +111,8 @@ export interface EpisodeRow {
   durationSec: number | null;
   positionSec: number;
   watched: boolean;
+  /** When this profile last played it or marked it watched (Unix seconds, 0 = never). Filled in on a show's page only. */
+  lastPlayedAt?: number;
 }
 
 export interface ItemDetail {

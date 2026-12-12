@@ -4,7 +4,7 @@ Each release lists **Breaking changes and upgrade notes** first (when there
 are any), then what's new and what's fixed. The GitHub release links here;
 its own notes list every merged change.
 
-## 0.21.0-rc4
+## Unreleased
 
 ### Added
 
@@ -15,6 +15,10 @@ its own notes list every merged change.
   Off by default. The LG app also needs a copy of Jellyfin's web client; the
   Helm chart fetches it (`jellyfin.enabled`). See
   [docs/jellyfin.md](docs/jellyfin.md).
+- **A show's page opens where you left it.** It shows the episode to carry
+  on with (the one you're part way through, or the next one), on that
+  episode's season, and Play starts it. Before, it went to the first
+  unwatched episode, so one you had skipped pulled you back.
 
 ### Changed
 

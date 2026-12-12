@@ -225,11 +225,14 @@ type EpisodeRow struct {
 	DurationSec *float64 `json:"durationSec"`
 	PositionSec float64  `json:"positionSec"`
 	Watched     bool     `json:"watched"`
+	// LastPlayedAt is when the profile last played it or marked it watched
+	// (Unix seconds, 0 = never). Only SeriesEpisodes fills it in.
+	LastPlayedAt int64 `json:"lastPlayedAt"`
 }
 
 func (d *DB) SeriesEpisodes(ctx context.Context, seriesID int64) ([]EpisodeRow, error) {
 	rows, err := d.sql.QueryContext(ctx, `SELECT e.id, `+epNums("e")+`, e.title, e.released, e.air_date, e.rating,
-		f.id, f.problem, f.has_still, f.duration_sec, COALESCE(w.position_sec, 0), COALESCE(w.watched, 0)
+		f.id, f.problem, f.has_still, f.duration_sec, COALESCE(w.position_sec, 0), COALESCE(w.watched, 0), COALESCE(w.updated_at, 0)
 		FROM episodes e
 		JOIN files f ON f.id = (SELECT f2.id FROM files f2 WHERE f2.episode_id = e.id ORDER BY f2.size DESC LIMIT 1)
 		`+watchJoin(ctx)+`
@@ -242,7 +245,7 @@ func (d *DB) SeriesEpisodes(ctx context.Context, seriesID int64) ([]EpisodeRow, 
 	for rows.Next() {
 		var e EpisodeRow
 		if err := rows.Scan(&e.ID, &e.Season, &e.Episode, &e.Title, &e.Released, &e.AirDate, &e.Rating, &e.FileID, &e.Problem, &e.HasStill,
-			&e.DurationSec, &e.PositionSec, &e.Watched); err != nil {
+			&e.DurationSec, &e.PositionSec, &e.Watched, &e.LastPlayedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, e)

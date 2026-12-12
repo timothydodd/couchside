@@ -19,7 +19,7 @@ import { EpisodeActions, ExtraActions, TitleActions } from "../components/item/A
 import type { EpisodeRow, ItemDetail, MediaFile } from "../lib/types";
 import { useIsAdmin } from "../stores/auth";
 import { useStatus } from "../stores/status";
-import { featureFiles, nextEpisode } from "../lib/items";
+import { featureFiles, nextEpisode, seriesPlace } from "../lib/items";
 import { attempt } from "../lib/notices";
 import RangeChip from "../components/RangeChip";
 import { rangeLabel } from "../lib/quality";
@@ -163,11 +163,9 @@ export default function ItemPage({ id, season, edit }: { id: number; season?: nu
               <Link to={`/play/${playFile}`} className="btn-primary !px-5 !py-2">
                 <Play size={16} className="fill-current" />
                 {resumeAt && resumeAt > 30
-                  ? `Resume ${fmtClock(resumeAt)}`
+                  ? `Resume ${isSeries && next ? `${episodeName(next)} at ` : ""}${fmtClock(resumeAt)}`
                   : isSeries && next
-                    ? next.airDate
-                      ? `Play ${fmtAirDate(next.airDate).split(" · ")[0]}`
-                      : `Play S${next.season} · E${next.episode}`
+                    ? `Play ${episodeName(next)}`
                     : "Play"}
               </Link>
             )}
@@ -241,6 +239,11 @@ export default function ItemPage({ id, season, edit }: { id: number; season?: nu
   );
 }
 
+/** "S2 · E4", or the date for a show that goes by air date. */
+function episodeName(e: EpisodeRow): string {
+  return e.airDate ? fmtAirDate(e.airDate).split(" · ")[0] : `S${e.season} · E${e.episode}`;
+}
+
 /** A copy of a movie, as the version chooser names it: "4K · Dolby Vision · HEVC · Extended · 54 GB". */
 function versionLabel(f: MediaFile): string {
   return [fmtResolution(f.width, f.height), rangeLabel(f.dynamicRange), f.videoCodec.toUpperCase(), f.edition, fmtBytes(f.size)].filter(Boolean).join(" · ");
@@ -287,13 +290,16 @@ function Seasons({
 }: {
   item: ItemDetail["item"];
   seasons: NonNullable<ItemDetail["seasons"]>;
-  /** The season to open on (from ?season=, coming back from an episode); else the first with something unwatched. */
+  /** The season to open on (from ?season=, coming back from an episode); else the one the show was left in, or the first with something unwatched. */
   open?: number;
   admin: boolean;
   onChange: () => void;
 }) {
+  const { last, resume } = seriesPlace(seasons);
   const firstUnwatched = seasons.find((s) => s.episodes.some((e) => !e.watched))?.season ?? seasons[0]?.season;
-  const [season, setSeason] = useState(open ?? firstUnwatched);
+  // Not fixed on the first render: coming back from the player shows the old answer first, then the new place.
+  const [picked, setSeason] = useState(open);
+  const season = picked ?? (resume ?? last)?.season ?? firstUnwatched;
   const current = seasons.find((s) => s.season === season) ?? seasons[0];
   const tabs = useRef<HTMLDivElement>(null);
   const { left, right, page } = useScrollEdges(tabs);
@@ -302,8 +308,14 @@ function Seasons({
     tabs.current?.querySelector<HTMLElement>(".navtab-active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [season]);
   if (!current) return null;
+  // Marking the season's last episode watched moves the place on; the tab being worked in stays.
+  const changed = () => {
+    setSeason(current.season);
+    onChange();
+  };
   return (
     <section className="mt-10 gutter">
+      {resume && <ContinueCard e={resume} />}
       {/* Many seasons overflow the tabs; with a mouse the arrows page them, like a card row (`.row-nav` hides them on touch). */}
       <div className="flex items-end gap-2 border-b border-border-light">
         <div ref={tabs} className="row-scroll flex min-w-0 flex-1 gap-1 overflow-x-auto">
@@ -327,11 +339,34 @@ function Seasons({
       <TileList>
         {current.episodes.map((e) => (
           <li key={e.id}>
-            <EpisodeTile e={e} actions={admin ? <EpisodeActions item={item} e={e} onChange={onChange} /> : undefined} />
+            <EpisodeTile e={e} actions={admin ? <EpisodeActions item={item} e={e} onChange={changed} /> : undefined} />
           </li>
         ))}
       </TileList>
     </section>
+  );
+}
+
+/** The episode to carry on with, above the seasons: the one left part way, or the one after the last finished. */
+function ContinueCard({ e }: { e: EpisodeRow }) {
+  const name = episodeName(e);
+  const part = e.positionSec > 30;
+  const left = part && e.durationSec ? e.durationSec - e.positionSec : 0;
+  return (
+    <div className="mb-8 max-w-xl">
+      <h2 className="row-title">{part ? "Continue watching" : "Up next"}</h2>
+      <div className="-mx-2 mt-2">
+        <EpisodeCard
+          file={e}
+          layout="row"
+          eyebrow={name}
+          title={e.title || (e.airDate ? "" : `Episode ${e.episode}`)}
+          to={`/episode/${e.id}`}
+          playLabel={`${part ? "Resume" : "Play"} ${name}${e.title ? ` ${e.title}` : ""}`}
+          meta={left > 0 ? <span>{fmtClock(left)} left</span> : e.durationSec ? <span>{fmtRuntime(e.durationSec)}</span> : undefined}
+        />
+      </div>
+    </div>
   );
 }
 

@@ -8,10 +8,30 @@ export function featureFiles(files: MediaFile[], chosen?: MediaFile): MediaFile[
   return copy ? [copy] : [];
 }
 
-/** First episode that isn't finished: resume it, or start the next one. */
+/** Far enough in to resume (the same 30 seconds as Home's Continue Watching). */
+const started = (e: EpisodeRow) => !e.watched && e.positionSec > 30;
+
+/**
+ * Where a show was left. `last` is the episode played most recently;
+ * `resume` is that one when it isn't finished, else the next unwatched one
+ * after it (none when caught up). Episodes skipped earlier don't pull it back.
+ */
+export function seriesPlace(seasons: NonNullable<ItemDetail["seasons"]>): { last?: EpisodeRow; resume?: EpisodeRow } {
+  const all = seasons.flatMap((s) => s.episodes).filter((e) => !e.problem);
+  let at = -1;
+  all.forEach((e, i) => {
+    // A tie is a whole season marked at once: its last episode counts.
+    if (e.lastPlayedAt && (e.watched || started(e)) && (at < 0 || e.lastPlayedAt >= (all[at].lastPlayedAt ?? 0))) at = i;
+  });
+  if (at < 0) return {};
+  const last = all[at];
+  return { last, resume: started(last) ? last : all.slice(at + 1).find((e) => !e.watched) };
+}
+
+/** What Play starts on a show: where it was left, else the first episode that isn't finished. */
 export function nextEpisode(seasons: NonNullable<ItemDetail["seasons"]>): EpisodeRow | undefined {
   const all = seasons.flatMap((s) => s.episodes).filter((e) => !e.problem);
-  return all.find((e) => !e.watched) ?? all[0];
+  return seriesPlace(seasons).resume ?? all.find((e) => !e.watched) ?? all[0];
 }
 
 /** What Play does on a title's page: the file to play and where to resume (0 = from the start). */
