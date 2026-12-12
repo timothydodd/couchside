@@ -31,7 +31,7 @@ RUN --mount=type=secret,id=tmdb_key \
 # argtable2 (only in edge) is built static so the runtime needs no extra package;
 # its 2005 config.guess/config.sub don't know aarch64, so automake's replace them.
 # Runs on the target platform: it links the same ffmpeg libraries as the runtime.
-FROM alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6 AS comskip
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS comskip
 ARG COMSKIP_REF=V0.83
 # The tag's commit: the build stops if the tag is ever moved.
 ARG COMSKIP_COMMIT=55b0bcd018ddb9dacfad79addc48df55c1411073
@@ -80,7 +80,7 @@ RUN ffmpeg -loglevel error -f lavfi -i testsrc2=size=320x240:rate=30000/1001 -f 
  && test -f /tmp/out/clip.edl
 
 # --- runtime: Alpine for ffmpeg ------------------------------------------------
-FROM alpine:3.24@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # Intel VAAPI drivers (iHD for Broadwell and newer, i965 for older chips) so
 # COUCHSIDE_HWACCEL=vaapi can use /dev/dri. x86 only.
 RUN apk add --no-cache ffmpeg ca-certificates tzdata \
