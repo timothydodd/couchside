@@ -4,7 +4,7 @@ Each release lists **Breaking changes and upgrade notes** first (when there
 are any), then what's new and what's fixed. The GitHub release links here;
 its own notes list every merged change.
 
-## 0.21.0-rc2
+## 0.21.0-rc3
 
 ### Added
 
