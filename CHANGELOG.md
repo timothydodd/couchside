@@ -4,6 +4,18 @@ Each release lists **Breaking changes and upgrade notes** first (when there
 are any), then what's new and what's fixed. The GitHub release links here;
 its own notes list every merged change.
 
+## Unreleased
+
+### Added
+
+- **Jellyfin apps.** With `COUCHSIDE_JELLYFIN=true` (or Settings → Server),
+  the Jellyfin apps on Roku, LG and others connect to Couchside as if it were
+  a Jellyfin server: movies, shows and live TV with the guide, resume and
+  Next Up, subtitles, favourites, watched marks, search and Quick Connect.
+  Off by default. The LG app also needs a copy of Jellyfin's web client; the
+  Helm chart fetches it (`jellyfin.enabled`). See
+  [docs/jellyfin.md](docs/jellyfin.md).
+
 ## 0.20.8
 
 ### Added

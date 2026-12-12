@@ -60,6 +60,13 @@ type Config struct {
 	ServerName         string // COUCHSIDE_SERVER_NAME: shown in TV apps' server lists; default the host name
 	ServerID           string // stable id for this server, kept in $DATA/server.id (set at start-up, not from the environment)
 
+	// Jellyfin apps (Roku, LG) connecting to Couchside; see api/jellyfin.go.
+	Jellyfin bool // COUCHSIDE_JELLYFIN: answer the parts of Jellyfin's API its TV apps use (default off)
+	// COUCHSIDE_JELLYFIN_WEB: a folder holding Jellyfin's web client, which its
+	// LG app loads from the server; default $DATA/jellyfin-web. Not bundled, and
+	// not editable from the web: whatever is in it is served to anyone.
+	JellyfinWeb string
+
 	Comskip    string // COUCHSIDE_COMSKIP: comskip binary; commercial detection is off when it isn't found
 	ComskipINI string // COUCHSIDE_COMSKIP_INI: your own comskip.ini; empty uses Couchside's defaults
 }
@@ -124,6 +131,9 @@ func LoadWith(o map[string]string) Config {
 		DiscoveryURL:       getenv("COUCHSIDE_DISCOVERY_URL"),
 		DiscoveryInterface: getenv("COUCHSIDE_DISCOVERY_INTERFACE"),
 		ServerName:         serverName(),
+
+		Jellyfin:    envBool("COUCHSIDE_JELLYFIN"),
+		JellyfinWeb: env("COUCHSIDE_JELLYFIN_WEB", filepath.Join(data, "jellyfin-web")),
 
 		Comskip:    env("COUCHSIDE_COMSKIP", "comskip"),
 		ComskipINI: getenv("COUCHSIDE_COMSKIP_INI"),

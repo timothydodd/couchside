@@ -62,6 +62,7 @@ type Server struct {
 
 	oidc   oidcState   // sign-ins through an identity provider, in progress
 	device deviceState // codes TVs are showing
+	jelly  jellyState  // Jellyfin apps (jellyfin.go)
 
 	remoteSize    atomic.Int64 // bytes in the remote image cache, as of the last prune plus fetches since
 	remotePruning sync.Mutex
@@ -259,7 +260,7 @@ func (s *Server) Handler() http.Handler {
 	case webui.FS() != nil:
 		r.NotFound(spa(webui.FS()))
 	}
-	return logRequests(r)
+	return logRequests(s.jellyfin(r))
 }
 
 // userRoutes are for anyone signed in: browsing, watching, live TV.

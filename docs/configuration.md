@@ -54,6 +54,9 @@ locations too, fixed by the environment.
 | `COUCHSIDE_SERVER_NAME` | host name | The name TV apps list the server under |
 | `COUCHSIDE_DISCOVERY_URL` | this machine's address and port | Base URL to advertise instead, when the LAN reaches Couchside on another port or name (Docker `-p 8095:8080`, a NodePort) |
 | `COUCHSIDE_DISCOVERY_INTERFACE` | the default one | Network interface to listen on, on a machine with several |
+| **Jellyfin apps** | | |
+| `COUCHSIDE_JELLYFIN` | off | `true` lets Jellyfin's TV apps connect ([jellyfin.md](jellyfin.md)). Also under Settings → Server |
+| `COUCHSIDE_JELLYFIN_WEB` | `jellyfin-web` in the data folder | Folder with Jellyfin's web client, which its LG app needs |
 | **Transcoding** | | |
 | `COUCHSIDE_FFMPEG` / `COUCHSIDE_FFPROBE` | beside `couchside`, else on the PATH | Paths to ffmpeg and ffprobe |
 | `COUCHSIDE_HWACCEL` | `auto` | `auto` tries the GPU encoders this machine might have (Windows: NVENC, then Quick Sync; Linux: VAAPI when `/dev/dri` is there, then NVENC, Quick Sync) and keeps the first that works. `nvenc`, `qsv`, `vaapi` or `none` picks one; an unusable choice falls back to software. The container and Helm chart set `none` unless you change it |

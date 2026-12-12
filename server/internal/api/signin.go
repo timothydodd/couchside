@@ -158,79 +158,88 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, badRequest("client must be web or tv"))
 		return
 	}
-	ctx := r.Context()
-	ip := clientIP(r) // X-Forwarded-For counts only from trusted proxies (realIP)
-	nameKey := strings.ToLower(strings.Join(strings.Fields(in.Name), " "))
-	if utf8.RuneCountInString(nameKey) > maxProfileName {
-		// No account has a name this long. Refuse it before it becomes a
-		// limiter key or a log line.
-		slog.Warn("sign-in failed", "ip", ip, "name", unknownName, "ua", clip(r.UserAgent(), 200))
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "wrong name or password", "code": "bad_credentials"})
-		return
-	}
 	// A sign-in sets cookies, so a page on another site mustn't be able to
 	// sign this browser in to a profile of its choosing.
 	if in.Client == "web" && !sameOrigin(r) {
 		writeErr(w, forbidden("cross-site request refused"))
 		return
 	}
-	done, ok := s.attempt(w, ip, nameKey)
-	if !ok {
-		return
+	if p, ok := s.checkLogin(w, r, in.Name, in.Password, in.Code); ok {
+		s.startSession(w, r, p, in.Client, in.Device)
+	}
+}
+
+// checkLogin checks a name and password (and the second step, for a profile
+// that has one) and returns whose they are. When ok is false it has already
+// answered the request.
+func (s *Server) checkLogin(w http.ResponseWriter, r *http.Request, name, password, code string) (p db.Profile, ok bool) {
+	ctx := r.Context()
+	ip := clientIP(r) // X-Forwarded-For counts only from trusted proxies (realIP)
+	nameKey := strings.ToLower(strings.Join(strings.Fields(name), " "))
+	if utf8.RuneCountInString(nameKey) > maxProfileName {
+		// No account has a name this long. Refuse it before it becomes a
+		// limiter key or a log line.
+		slog.Warn("sign-in failed", "ip", ip, "name", unknownName, "ua", clip(r.UserAgent(), 200))
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "wrong name or password", "code": "bad_credentials"})
+		return p, false
+	}
+	done, free := s.attempt(w, ip, nameKey)
+	if !free {
+		return p, false
 	}
 	// Too long to be anyone's password. Refused here, before the lookup, so a
 	// known name and an unknown one answer the same way in the same time
 	// (VerifyPassword returns at once for these; DummyVerify doesn't).
-	if len(in.Password) > auth.MaxPassword {
+	if len(password) > auth.MaxPassword {
 		done(true)
 		loginFailed(w, r, ip, unknownName)
-		return
+		return p, false
 	}
-	p, hash, err := s.db.ProfileForLogin(ctx, in.Name)
+	found, hash, err := s.db.ProfileForLogin(ctx, name)
 	if errors.Is(err, db.ErrNotFound) {
-		auth.DummyVerify(in.Password)
+		auth.DummyVerify(password)
 	} else if err != nil {
 		done(false)
 		writeErr(w, err)
-		return
+		return p, false
 	}
-	ok = false
-	rehash := false
+	p = found
+	good, rehash := false, false
 	logName := unknownName // what was typed may be a password in the wrong box
 	if err == nil {
-		ok, rehash = auth.VerifyPassword(hash, in.Password)
+		good, rehash = auth.VerifyPassword(hash, password)
 		logName = nameKey
 	}
-	if ok && p.TwoStep {
-		if strings.TrimSpace(in.Code) == "" {
+	if good && p.TwoStep {
+		if strings.TrimSpace(code) == "" {
 			// The password was right; ask for the code. Not a failed attempt.
 			done(false)
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "enter the code from your authenticator app", "code": "totp_required"})
-			return
+			return p, false
 		}
-		if !s.secondStep(ctx, p, in.Code) {
+		if !s.secondStep(ctx, p, code) {
 			done(true)
 			slog.Warn("sign-in failed: wrong second-step code", "ip", ip, "name", logName, "ua", clip(r.UserAgent(), 200))
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "that code isn't right", "code": "bad_code"})
-			return
+			return p, false
 		}
 	}
-	done(!ok)
-	if !ok {
+	done(!good)
+	if !good {
 		loginFailed(w, r, ip, logName)
-		return
+		return p, false
 	}
 	s.auth.byName.Success(nameKey)
 	if p.Disabled {
 		writeErr(w, forbidden("this account is disabled"))
-		return
+		return p, false
 	}
 	if rehash {
-		if h, err := auth.HashPassword(in.Password); err == nil {
+		if h, err := auth.HashPassword(password); err == nil {
 			_ = s.db.SetPassword(ctx, p.ID, h, p.MustChangePassword)
 		}
 	}
-	s.startSession(w, r, p, in.Client, in.Device)
+	return p, true
 }
 
 // unknownName stands in the log for a name that isn't a profile's.

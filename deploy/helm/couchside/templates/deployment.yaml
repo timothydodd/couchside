@@ -49,6 +49,22 @@ spec:
       {{- with $psc }}
       securityContext: {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if and .Values.jellyfin.enabled .Values.jellyfin.webClient.enabled }}
+      initContainers:
+        # Jellyfin's web client, for its LG app. Couchside doesn't ship it.
+        - name: jellyfin-web
+          image: {{ .Values.jellyfin.webClient.image | quote }}
+          command: [cp, -r, /jellyfin/jellyfin-web/., /jellyfin-web/]
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: jellyfin-web
+              mountPath: /jellyfin-web
+      {{- end }}
       containers:
         - name: couchside
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -121,6 +137,14 @@ spec:
             - name: COUCHSIDE_DISCOVERY_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- if .Values.jellyfin.enabled }}
+            - name: COUCHSIDE_JELLYFIN
+              value: "true"
+            {{- if .Values.jellyfin.webClient.enabled }}
+            - name: COUCHSIDE_JELLYFIN_WEB
+              value: /jellyfin-web
+            {{- end }}
+            {{- end }}
             {{- if .Values.config.debug }}
             - name: COUCHSIDE_DEBUG
               value: "1"
@@ -156,6 +180,11 @@ spec:
             {{- if .Values.persistence.recordings.enabled }}
             - name: recordings
               mountPath: /recordings
+            {{- end }}
+            {{- if and .Values.jellyfin.enabled .Values.jellyfin.webClient.enabled }}
+            - name: jellyfin-web
+              mountPath: /jellyfin-web
+              readOnly: true
             {{- end }}
             {{- if .Values.hwaccel.dri.enabled }}
             - name: dri
@@ -224,6 +253,10 @@ spec:
         - name: recordings
           persistentVolumeClaim:
             claimName: {{ .Values.persistence.recordings.existingClaim | default (printf "%s-recordings" (include "couchside.fullname" .)) }}
+        {{- end }}
+        {{- if and .Values.jellyfin.enabled .Values.jellyfin.webClient.enabled }}
+        - name: jellyfin-web
+          emptyDir: {}
         {{- end }}
         {{- if .Values.hwaccel.dri.enabled }}
         - name: dri

@@ -44,13 +44,24 @@ func (s *Server) deviceStart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	secret, user, ok := s.newDeviceCode(w, r, in.Device)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deviceCode": secret, "userCode": user, "verifyPath": "/link",
+		"expiresIn": int(deviceCodeFor / time.Second), "interval": devicePollSec})
+}
+
+// newDeviceCode makes a code for a TV to show and the secret it asks with.
+// When ok is false it has already answered the request.
+func (s *Server) newDeviceCode(w http.ResponseWriter, r *http.Request, device string) (secret, user string, ok bool) {
 	ip := clientIP(r)
 	if wait := s.auth.picks.Wait(ip); wait > 0 {
 		retryLater(w, wait)
-		return
+		return "", "", false
 	}
-	s.auth.picks.Fail(ip)                                 // every code counts, like every passwordless pick
-	secret, user := auth.NewToken(), auth.SetupCode()[:9] // "ABCD-EFGH"
+	s.auth.picks.Fail(ip)                                // every code counts, like every passwordless pick
+	secret, user = auth.NewToken(), auth.SetupCode()[:9] // "ABCD-EFGH"
 	now := time.Now()
 	s.device.mu.Lock()
 	if s.device.codes == nil {
@@ -63,15 +74,36 @@ func (s *Server) deviceStart(w http.ResponseWriter, r *http.Request) {
 	}
 	full := len(s.device.codes) >= deviceMaxCodes
 	if !full {
-		s.device.codes[user] = &deviceCode{secretHash: auth.HashToken(secret), device: clip(in.Device, 60), expires: now.Add(deviceCodeFor)}
+		s.device.codes[user] = &deviceCode{secretHash: auth.HashToken(secret), device: clip(device, 60), expires: now.Add(deviceCodeFor)}
 	}
 	s.device.mu.Unlock()
 	if full {
 		writeErr(w, httpError{http.StatusTooManyRequests, "too many devices are signing in; try again in a few minutes"})
-		return
+		return "", "", false
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"deviceCode": secret, "userCode": user, "verifyPath": "/link",
-		"expiresIn": int(deviceCodeFor / time.Second), "interval": devicePollSec})
+	return secret, user, true
+}
+
+// findDeviceCode looks up the code a TV holds the secret of. profile is who
+// approved it, 0 while nobody has. With take, an approved code is used up.
+func (s *Server) findDeviceCode(secret string, take bool) (user string, c deviceCode, ok bool) {
+	hash := auth.HashToken(secret)
+	s.device.mu.Lock()
+	defer s.device.mu.Unlock()
+	for k, c := range s.device.codes {
+		if c.secretHash != hash {
+			continue
+		}
+		if time.Now().After(c.expires) {
+			delete(s.device.codes, k)
+			return "", deviceCode{}, false
+		}
+		if take && c.profile != 0 {
+			delete(s.device.codes, k) // one session per code
+		}
+		return k, *c, true
+	}
+	return "", deviceCode{}, false
 }
 
 // deviceToken is the TV asking whether its code has been entered yet.
@@ -83,24 +115,8 @@ func (s *Server) deviceToken(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	hash := auth.HashToken(in.DeviceCode)
-	s.device.mu.Lock()
-	var found *deviceCode
-	for k, c := range s.device.codes {
-		if c.secretHash != hash {
-			continue
-		}
-		if time.Now().After(c.expires) {
-			delete(s.device.codes, k)
-			break
-		}
-		found = c
-		if c.profile != 0 {
-			delete(s.device.codes, k) // one session per code
-		}
-	}
-	s.device.mu.Unlock()
-	if found == nil {
+	_, found, ok := s.findDeviceCode(in.DeviceCode, true)
+	if !ok {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "that code has expired; start again", "code": "expired"})
 		return
 	}

@@ -54,6 +54,7 @@ jobs:
           helm template t deploy/helm/couchside $m > /dev/null
           helm template t deploy/helm/couchside $m --set ingress.enabled=true --set ingress.host=x --set auth.enabled=true > /dev/null
           helm template t deploy/helm/couchside $m --set hwaccel.dri.resource=gpu.intel.com/i915 > /dev/null
+          helm template t deploy/helm/couchside $m --set jellyfin.enabled=true > /dev/null
           # Guards that must refuse to render.
           ! helm template t deploy/helm/couchside $m --set ingress.enabled=true --set ingress.host=x > /dev/null 2>&1
           ! helm template t deploy/helm/couchside $m --set hwaccel.dri.enabled=true > /dev/null 2>&1

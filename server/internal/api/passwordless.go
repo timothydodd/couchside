@@ -125,50 +125,59 @@ func (s *Server) pick(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, badRequest("client must be web or tv"))
 		return
 	}
-	ctx := r.Context()
-	on, _, err := s.passwordless(ctx)
-	if err != nil {
-		writeErr(w, err)
-		return
-	}
-	if !on {
-		writeErr(w, forbidden("this server requires a password; sign in with your name and password"))
-		return
-	}
 	if in.Client == "web" && !sameOrigin(r) {
 		writeErr(w, forbidden("cross-site request refused"))
 		return
 	}
+	if p, ok := s.checkPick(w, r, in.ProfileID); ok {
+		s.startSession(w, r, p, in.Client, in.Device)
+	}
+}
+
+// checkPick returns the profile someone picked, when passwordless sign-in
+// lets them have it without a password. When ok is false it has already
+// answered the request.
+func (s *Server) checkPick(w http.ResponseWriter, r *http.Request, id int64) (p db.Profile, ok bool) {
+	ctx := r.Context()
+	on, _, err := s.passwordless(ctx)
+	if err != nil {
+		writeErr(w, err)
+		return p, false
+	}
+	if !on {
+		writeErr(w, forbidden("this server requires a password; sign in with your name and password"))
+		return p, false
+	}
 	ip := clientIP(r)
 	if first, err := s.firstRun(ctx); err != nil {
 		writeErr(w, err)
-		return
+		return p, false
 	} else if first && !localClient(r) {
 		refuseRemoteFirstRun(w, ip)
-		return
+		return p, false
 	}
 	if wait := s.auth.picks.Wait(ip); wait > 0 {
 		retryLater(w, wait)
-		return
+		return p, false
 	}
-	p, err := s.db.Profile(ctx, in.ProfileID)
+	p, err = s.db.Profile(ctx, id)
 	if errors.Is(err, db.ErrNotFound) {
 		writeErr(w, db.ErrNotFound)
-		return
+		return p, false
 	} else if err != nil {
 		writeErr(w, err)
-		return
+		return p, false
 	}
 	if p.Disabled {
 		writeErr(w, forbidden("this account is disabled"))
-		return
+		return p, false
 	}
 	if p.HasPassword {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": p.Name + " has a password", "code": "password_required"})
-		return
+		return p, false
 	}
 	s.auth.picks.Fail(ip) // every pick counts: each one makes a session
-	s.startSession(w, r, p, in.Client, in.Device)
+	return p, true
 }
 
 // Hiding admins: with this on, the passwordless picker leaves admin accounts

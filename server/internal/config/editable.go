@@ -68,6 +68,8 @@ var Editable = func() []Setting {
 			Help: "Shown in TV apps' server lists.", Default: "This computer's name"},
 		{Key: "COUCHSIDE_DISCOVERY", Group: "Network", Label: "Let TV apps find this server", Kind: "bool",
 			Help: "Answers TV apps looking for servers on your network (SSDP).", Default: "true"},
+		{Key: "COUCHSIDE_JELLYFIN", Group: "Network", Label: "Let Jellyfin apps connect", Kind: "bool",
+			Help: "Jellyfin's TV apps can sign in to this server to watch movies, shows and live TV. The Roku app works as it is; the LG app also needs Jellyfin's web client on the server (see docs/jellyfin.md).", Default: "false"},
 		{Key: "COUCHSIDE_DISCOVERY_URL", Advanced: true, Group: "Network", Label: "Address to advertise", Kind: "text",
 			Help: "Only when TV apps reach the server on another address or port than it listens on (Docker -p 8095:8080).", Default: "Worked out automatically", Placeholder: "http://192.168.1.20:8095"},
 		{Key: "COUCHSIDE_DISCOVERY_INTERFACE", Advanced: true, Group: "Network", Label: "Discovery network interface", Kind: "text",

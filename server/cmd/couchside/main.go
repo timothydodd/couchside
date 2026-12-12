@@ -290,6 +290,13 @@ func runDiscovery(ctx context.Context, cfg config.Config, version string, apiSer
 	}
 	d := &discovery.Responder{ID: cfg.ServerID, Name: cfg.ServerName, Version: version, Port: port,
 		URL: cfg.DiscoveryURL, Interface: cfg.DiscoveryInterface, SignIn: apiServer.SignInMode}
+	if cfg.Jellyfin {
+		go func() {
+			if err := d.RunJellyfin(ctx, ""); err != nil {
+				slog.Warn("Jellyfin apps can't find this server by themselves: type its address in", "err", err)
+			}
+		}()
+	}
 	if err := d.Run(ctx); err != nil {
 		slog.Warn("lan discovery is off: TV apps need the server's address typed in", "err", err)
 	}

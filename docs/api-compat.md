@@ -40,6 +40,7 @@ doesn't know means nothing to it.
 | --- | --- |
 | `deviceCode`, `editions`, `hls`, `optimize`, `people`, `segments`, `totp`, `trickplay`, `virtualChannels`, `watchlist` | API surfaces every 0.19+ server has. |
 | `clientLog` | `POST /api/client/log` takes a client's report (a player error) for the server log. |
+| `jellyfin` | Jellyfin apps can connect ([jellyfin.md](jellyfin.md)). Those routes follow Jellyfin's API, not this page's promises. |
 | `hwaccel` | A GPU encoder passed its test. |
 | `livetv` | Live TV is set up (a tuner or a virtual channel). |
 | `tuner`, `dvr` | An HDHomeRun is configured: tuning and recording. |
